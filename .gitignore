@@ -1,0 +1,13 @@
+node_modules/
+.next/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+package-lock.json
+bun.lock
+bun.lockb
+.open-next/
+.wrangler/
+.dev.vars

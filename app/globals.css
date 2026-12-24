@@ -1,0 +1,99 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: var(--font-sans), "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: var(--font-serif), "Newsreader", Georgia, Cambria, serif;
+  --font-mono: var(--font-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --paper: #faf9f6;
+  --surface: #ffffff;
+  --surface-muted: #f3f1ec;
+  --ink: #18181b;
+  --ink-muted: #57534e;
+  --ink-subtle: #8c8881;
+  --hairline: #e6e3dc;
+  --brand-blue: #0088cc;
+  --brand-blue-dark: #006ea6;
+  --brand-coral: #dc352c;
+}
+
+@layer base {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html,
+  body {
+    overscroll-behavior-y: none;
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* Editorial card surface: tactile paper feel without neon SaaS shadows */
+.vm-card {
+  background-color: var(--surface);
+  border: 1px solid var(--hairline);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
+}
+
+.vm-card-interactive {
+  background-color: var(--surface);
+  border: 1px solid var(--hairline);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04), 0 3px 0 0 #eceae3;
+  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.vm-card-interactive:hover {
+  border-color: #cfcbb8;
+  box-shadow: 0 4px 12px -4px rgba(24, 24, 27, 0.08), 0 3px 0 0 #dedad0;
+  transform: translateY(-1px);
+}
+
+/* Tactile index-card look for flashcards */
+.vm-flashcard {
+  background-color: #ffffff;
+  border: 1px solid #dedad0;
+  box-shadow:
+    0 1px 2px rgba(24, 24, 27, 0.05),
+    0 5px 0 -1px #f4f2ec,
+    0 5px 0 0 #dedad0,
+    0 10px 24px -10px rgba(24, 24, 27, 0.08);
+}
+
+/* Subtle scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(87, 83, 78, 0.22);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(87, 83, 78, 0.38);
+}
+
+/* Hide Next.js dev overlay indicator */
+nextjs-portal,
+[data-nextjs-toast],
+[data-nextjs-dialog-overlay],
+#nextjs-dev-overlay,
+div[data-nextjs-toast-wrapper],
+div[class*="nextjs-toast"],
+div[class*="next-dev-overlay"] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  opacity: 0 !important;
+}
