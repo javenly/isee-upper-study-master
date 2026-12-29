@@ -221,7 +221,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <div>
             <h4 className="text-sm font-semibold text-zinc-900">Account &amp; Backup</h4>
             <p className="text-xs text-stone-500">
-              Study progress is saved locally and linked with Supabase Auth when signed in.
+              Your Wordbank and study progress are saved automatically to your account.
             </p>
           </div>
         </div>

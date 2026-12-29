@@ -204,7 +204,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
     const importedDeck: VocabSet = {
       id: `custom_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       title: set.title,
-      subtitle: `Imported from ${set.authorName} on Study Master Community`,
+      subtitle: `Imported from ${set.authorName} on VocabMaster Community`,
       category: 'custom',
       categoryLabel: set.categoryLabel || 'Community Deck',
       description: set.description,
@@ -239,7 +239,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
     if (!reportModalSet) return;
     const setId = reportModalSet.id;
     setReportedSetIds((prev) => ({ ...prev, [setId]: true }));
-    setReportSuccessMessage('Thank you for helping keep Study Master Community safe and school-appropriate. This report has been flagged for review.');
+    setReportSuccessMessage('Thank you for helping keep VocabMaster Community safe and school-appropriate. This report has been flagged for review.');
     playSound('click', profile.soundEnabled);
 
     try {
@@ -797,7 +797,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                     <div className="text-xs text-emerald-800 dark:text-emerald-200">
                       <p className="font-bold">School-Safe Verified ✨</p>
                       <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
-                        All words, synonyms, and definitions meet Study Master Community safety guidelines.
+                        All words, synonyms, and definitions meet VocabMaster Community safety guidelines.
                       </p>
                     </div>
                   </div>
@@ -823,7 +823,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
               {publishSuccess && (
                 <p className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 p-2.5 rounded-xl border border-emerald-200 flex items-center gap-1.5">
                   <Check className="w-4 h-4" />
-                  <span>Deck published successfully to Study Master Community! (+50 XP)</span>
+                  <span>Deck published successfully to VocabMaster Community! (+50 XP)</span>
                 </p>
               )}
 
@@ -1019,7 +1019,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                 Are you sure you want to flag <strong>&quot;{reportModalSet.title}&quot;</strong> for inappropriate or incorrect content?
               </p>
               <p className="text-[11px] text-slate-500">
-                Study Master is committed to maintaining a clean, school-safe environment for all students.
+                VocabMaster is committed to maintaining a clean, school-safe environment for all students.
               </p>
             </div>
 

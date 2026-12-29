@@ -1,4 +1,4 @@
-// Web Audio API & Web Speech synthesis utility for Study Master
+// Web Audio API & Web Speech synthesis utility for VocabMaster
 
 let audioCtx: AudioContext | null = null;
 

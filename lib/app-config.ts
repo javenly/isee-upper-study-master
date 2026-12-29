@@ -1,7 +1,8 @@
 export const APP_CONFIG = {
-  appName: 'ISEE Upper Study Master',
+  appName: 'ISEE Upper VocabMaster',
+  programKey: 'isee-upper',
   shortName: 'ISEE Upper',
-  brandName: 'ISEE Upper Study Master',
+  brandName: 'ISEE Upper VocabMaster',
   appId: 'com.javenly.iseeupper',
   port: 3004,
   tagline: 'ISEE Upper · Grades 9–12 Vocabulary',

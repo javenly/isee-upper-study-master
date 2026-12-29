@@ -1267,7 +1267,7 @@ export const TITLE_CATALOG = [
   { id: 't-11', title: 'ACT Verbal Vanguard', price: 550, description: 'Dominates rapid-fire ACT English and Reading test sections.' },
   { id: 't-12', title: 'GRE Vocabulary Sovereign', price: 750, description: 'Tackles post-graduate verbal reasoning with scholarly swagger.' },
   { id: 't-13', title: 'Lexicographer Laureate', price: 950, description: 'Distinguished authority on linguistic nuances and rare definitions.' },
-  { id: 't-14', title: 'Dean of Linguistics', price: 1100, description: 'Academic luminary inspiring peers across the Study Master community.' },
+  { id: 't-14', title: 'Dean of Linguistics', price: 1100, description: 'Academic luminary inspiring peers across the VocabMaster community.' },
 
   // Speed, Arcades & Live Arena Competitors
   { id: 't-15', title: 'Blitz Sprinter', price: 350, description: 'Relentless speed demon in timed 60-second synonym challenges.' },

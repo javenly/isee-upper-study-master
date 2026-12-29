@@ -150,6 +150,6 @@ export function reportCommunitySet(setId: string): { success: boolean; message: 
 
   return {
     success: true,
-    message: 'Report received. Thank you for keeping Study Master Community safe.',
+    message: 'Report received. Thank you for keeping VocabMaster Community safe.',
   };
 }

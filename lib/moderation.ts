@@ -1,5 +1,5 @@
 /**
- * Study Master Content Moderation & Appropriateness Engine
+ * VocabMaster Content Moderation & Appropriateness Engine
  *
  * Ensures all vocabulary decks shared with the community are clean, respectful,
  * and suitable for students and classrooms of all grade levels (ISEE Primary to SAT/ACT).
@@ -228,7 +228,7 @@ export function checkSetAppropriateness(
 
   let summaryMessage: string | undefined;
   if (!isAppropriate) {
-    summaryMessage = `Inappropriate or prohibited content detected in ${allDetails[0]?.field}. Study Master Community is an educational platform for students of all ages. Please revise your words before sharing.`;
+    summaryMessage = `Inappropriate or prohibited content detected in ${allDetails[0]?.field}. VocabMaster Community is an educational platform for students of all ages. Please revise your words before sharing.`;
   }
 
   return {

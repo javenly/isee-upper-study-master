@@ -129,12 +129,7 @@ export const NewsSidebar: React.FC<NewsSidebarProps> = ({
           {!configured && !loading && (
             <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-600 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
-              <span>
-                Add <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> and{' '}
-                <code className="font-mono">NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> to{' '}
-                <code className="font-mono">.env.local</code> to connect{' '}
-                <code className="font-mono">vocab_news_posts</code>.
-              </span>
+              <span>Updates are unavailable right now.</span>
             </div>
           )}
 
@@ -160,7 +155,7 @@ export const NewsSidebar: React.FC<NewsSidebarProps> = ({
               <Newspaper className="w-6 h-6 text-slate-300 mx-auto" />
               <p className="text-sm font-medium text-slate-700">No news yet</p>
               <p className="text-xs text-slate-500">
-                New posts from <code className="font-mono">vocab_news_posts</code> will pop up here automatically.
+                Check back later for new updates and announcements.
               </p>
             </div>
           ) : (

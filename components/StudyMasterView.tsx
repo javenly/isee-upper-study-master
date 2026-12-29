@@ -597,10 +597,15 @@ export const StudyMasterView: React.FC<StudyMasterViewProps> = ({
   // -------------------------------------------------------------
   // EDITORIAL STUDY DASHBOARD
   // -------------------------------------------------------------
-  const totalMastered = profile.wordsMastered.length;
-  const totalAvailableWords = allSets.reduce((sum, s) => sum + s.words.length, 0);
+  const wordbankWords = getWordbankWords(profile, allSets);
+  const wordbankCount = wordbankWords.length;
+  const totalMastered = wordbankWords.filter(
+    (w) =>
+      profile.wordsMastered.includes(w.id) ||
+      (profile.wordProgress?.[w.id]?.stage ?? 0) >= 4
+  ).length;
   const overallPct =
-    totalAvailableWords > 0 ? Math.round((totalMastered / totalAvailableWords) * 100) : 0;
+    wordbankCount > 0 ? Math.round((totalMastered / wordbankCount) * 100) : 0;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-12">
@@ -623,15 +628,11 @@ export const StudyMasterView: React.FC<StudyMasterViewProps> = ({
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
             <button
               type="button"
-              onClick={() =>
-                openModePicker((profile.wordbankIds || []).length > 0 ? 'wordbank' : 'all')
-              }
+              onClick={() => openModePicker(wordbankCount > 0 ? 'wordbank' : 'all')}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg font-semibold text-sm text-white bg-zinc-900 hover:bg-zinc-800 transition-colors cursor-pointer"
             >
               <Play className="w-3.5 h-3.5 fill-white" />
-              <span>
-                {(profile.wordbankIds || []).length > 0 ? 'Study Wordbank' : 'Start flashcards'}
-              </span>
+              <span>{wordbankCount > 0 ? 'Study Wordbank' : 'Start flashcards'}</span>
             </button>
 
             <button
@@ -640,7 +641,7 @@ export const StudyMasterView: React.FC<StudyMasterViewProps> = ({
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg font-semibold text-sm text-zinc-800 bg-white hover:bg-stone-50 border border-[#dedad0] transition-colors cursor-pointer"
             >
               <BookOpen className="w-4 h-4 text-[#0088cc]" />
-              <span>Wordbank ({(profile.wordbankIds || []).length})</span>
+              <span>Wordbank ({wordbankCount})</span>
             </button>
 
             <button
@@ -668,7 +669,7 @@ export const StudyMasterView: React.FC<StudyMasterViewProps> = ({
               <span className="font-serif text-2xl font-medium text-zinc-950 tabular-nums">
                 {totalMastered}
                 <span className="text-sm font-sans text-stone-400 font-normal ml-1">
-                  / {totalAvailableWords} mastered
+                  / {wordbankCount} mastered
                 </span>
               </span>
               <span className="font-mono text-xs font-semibold text-[#0088cc]">{overallPct}%</span>

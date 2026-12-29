@@ -1515,7 +1515,7 @@ export const LiveModeView: React.FC<LiveModeViewProps> = ({
 
           <div className="space-y-1">
             <span className="text-xs uppercase font-extrabold tracking-widest text-indigo-300">
-              Join with Code at Study Master
+              Join with Code at VocabMaster
             </span>
             <div className="flex items-center justify-center gap-3">
               <span className="text-5xl sm:text-7xl font-black tracking-widest font-mono text-transparent bg-clip-text bg-gradient-to-r from-sky-400 via-white to-rose-400 select-all">

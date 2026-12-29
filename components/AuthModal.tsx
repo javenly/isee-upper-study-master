@@ -2,12 +2,13 @@
 
 import React, { useState } from 'react';
 import { X, Github, User, LogOut, AlertCircle, CheckCircle2 } from 'lucide-react';
-import type { User as SupabaseUser } from '@supabase/supabase-js';
+import type { User as SupabaseUser } from '@supabase/auth-js';
 import {
   isSupabaseConfigured,
   signInWithGitHub,
   signInWithUsername,
   signUpWithUsername,
+  updateAccountPassword,
   signOutAccount,
   getDisplayNameFromUser,
 } from '@/lib/supabase';
@@ -18,6 +19,8 @@ interface AuthModalProps {
   authUser: SupabaseUser | null;
   onAuthSuccess: (user: SupabaseUser) => void;
   onSignOut: () => void;
+  isRecoveryMode?: boolean;
+  onRecoveryComplete?: () => void;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
@@ -26,10 +29,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   authUser,
   onAuthSuccess,
   onSignOut,
+  isRecoveryMode = false,
+  onRecoveryComplete,
 }) => {
+  // Password reset is archived and intentionally inaccessible from the UI.
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [githubLoading, setGithubLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +61,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setMessage(null);
     setLoading(true);
 
+    if (isRecoveryMode) {
+      if (password !== confirmPassword) {
+        setLoading(false);
+        setError('Passwords do not match.');
+        return;
+      }
+      const res = await updateAccountPassword(password);
+      setLoading(false);
+      if (res.error) {
+        setError(res.error);
+        return;
+      }
+      setPassword('');
+      setConfirmPassword('');
+      setMessage('Password updated.');
+      onRecoveryComplete?.();
+      return;
+    }
+
     if (mode === 'signin') {
       const res = await signInWithUsername(username, password);
       setLoading(false);
@@ -75,7 +101,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         return;
       }
       if (res.needsEmailConfirm) {
-        setMessage('Account created. Check Supabase Auth settings (disable email confirmation for instant username sign-in).');
+        setMessage('Account created. You can now sign in with your username and password.');
       } else if (res.user) {
         onAuthSuccess(res.user);
         setUsername('');
@@ -105,11 +131,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="font-serif text-xl font-medium text-zinc-950">
-              {authUser ? 'Account' : mode === 'signin' ? 'Sign in' : 'Create account'}
+              {isRecoveryMode
+                ? 'Set new password'
+                : authUser
+                ? 'Account'
+                : mode === 'signin'
+                ? 'Sign in'
+                : 'Create account'}
             </h2>
             <p className="text-xs text-stone-500 mt-0.5">
-              {authUser
-                ? 'Signed in with Supabase Auth.'
+              {isRecoveryMode
+                ? 'Choose a new password for your account.'
+                : authUser
+                ? 'Signed in.'
                 : 'Continue with GitHub or your username.'}
             </p>
           </div>
@@ -123,7 +157,61 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
         </div>
 
-        {authUser ? (
+        {isRecoveryMode ? (
+          <form onSubmit={handleSubmit} className="space-y-3">
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-700">New password</label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="At least 8 characters"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                maxLength={128}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-700">Confirm password</label>
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter your new password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                maxLength={128}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
+              />
+            </div>
+
+            {error && (
+              <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {message && (
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 text-xs flex items-start gap-2">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>{message}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-2.5 px-4 rounded-lg bg-[#0088cc] hover:bg-[#006ea6] text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {loading ? 'Updating...' : 'Update password'}
+            </button>
+          </form>
+        ) : authUser ? (
           <div className="space-y-4">
             <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-slate-200 flex items-center justify-center text-slate-700 shrink-0">
@@ -154,13 +242,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         ) : (
           <>
             {!isSupabaseConfigured && (
-              <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
-                <span>
-                  Set <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> and{' '}
-                  <code className="font-mono">NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> in{' '}
-                  <code className="font-mono">.env.local</code> to enable live sign-in.
-                </span>
+              <div className="p-3 rounded-lg bg-[#faf9f6] border border-[#e6e3dc] text-stone-600 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-stone-500" />
+                <span>Sign-in is temporarily unavailable. Please try again later.</span>
               </div>
             )}
 
@@ -204,10 +288,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 6 characters"
+                  placeholder={mode === 'signup' ? 'At least 8 characters' : 'Your password'}
                   autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                   required
-                  minLength={6}
+                  minLength={mode === 'signup' ? 8 : 6}
+                  maxLength={128}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
                 />
               </div>

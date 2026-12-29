@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { BookOpen, Gamepad2, FolderHeart, ShoppingBag, User, Bookmark } from 'lucide-react';
+import { BookOpen, Gamepad2, FolderHeart, User, Bookmark } from 'lucide-react';
 import { playSound } from '@/lib/audio';
 import { APP_CONFIG } from '@/lib/app-config';
 import { AppTab } from './Navbar';
@@ -22,13 +22,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     { id: 'wordbank', label: 'Bank', icon: Bookmark },
     { id: 'games', label: 'Games', icon: Gamepad2 },
     ...(APP_CONFIG.showDecksTab ? [{ id: 'sets' as const, label: 'Decks', icon: FolderHeart }] : []),
-    { id: 'shop', label: 'Shop', icon: ShoppingBag },
     { id: 'profile', label: 'Me', icon: User },
   ];
 
   return (
     <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#faf9f6]/95 backdrop-blur-sm border-t border-[#e6e3dc] pb-[env(safe-area-inset-bottom)]">
-      <div className={`grid ${APP_CONFIG.showDecksTab ? 'grid-cols-6' : 'grid-cols-5'} h-16 max-w-xl mx-auto px-1`}>
+      <div className={`grid ${APP_CONFIG.showDecksTab ? 'grid-cols-5' : 'grid-cols-4'} h-16 max-w-xl mx-auto px-1`}>
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;

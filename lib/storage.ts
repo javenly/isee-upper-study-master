@@ -2,6 +2,11 @@ import { UserProfile, VocabSet, VocabWord, WordPriority } from './types';
 import { PREMADE_SETS } from './premade-sets';
 import { generateFriendCode } from './friends';
 import { evaluateWordReview, getWordPriority } from './wordbank';
+import {
+  findDuplicateInWordbank,
+  mergeDuplicateWords,
+  normalizeWordKey,
+} from './deduplicator';
 
 const PROFILE_KEY = 'isee_upper_sm_profile_v2';
 const CUSTOM_SETS_KEY = 'isee_upper_sm_custom_sets_v1';
@@ -180,12 +185,35 @@ export function addWordsToWordbank(
   defaultPriority: WordPriority = 'regular'
 ): UserProfile {
   const profile = loadProfile();
+  const allSets = getAllSets();
+  const wordById = new Map<string, VocabWord>();
+  allSets.forEach((s) => s.words.forEach((w) => { if (!wordById.has(w.id)) wordById.set(w.id, w); }));
+
+  const existingKeys = new Set<string>();
+  (profile.customWordbankWords || []).forEach((w) => {
+    const k = normalizeWordKey(w.word);
+    if (k) existingKeys.add(k);
+  });
+  (profile.wordbankIds || []).forEach((id) => {
+    const w = wordById.get(id);
+    if (w) {
+      const k = normalizeWordKey(w.word);
+      if (k) existingKeys.add(k);
+    }
+  });
+
   const bank = new Set(profile.wordbankIds || []);
   const priorities: Record<string, WordPriority> = { ...(profile.wordPriorities || {}) };
   const safeDefault: WordPriority = defaultPriority === 'hidden' ? 'regular' : defaultPriority;
 
   wordIds.forEach((id) => {
+    const w = wordById.get(id);
+    const key = w ? normalizeWordKey(w.word) : '';
+    if (bank.has(id) || (key && existingKeys.has(key))) {
+      return; // Skip duplicate word
+    }
     bank.add(id);
+    if (key) existingKeys.add(key);
     if (!priorities[id]) {
       const isMastered =
         profile.wordsMastered.includes(id) ||
@@ -208,8 +236,8 @@ export function addCustomWordToWordbank(
   priority: WordPriority = 'regular'
 ): UserProfile {
   const profile = loadProfile();
-  const safePriority: WordPriority = priority === 'hidden' ? 'regular' : priority;
-  const newWord: VocabWord = {
+  const allSets = getAllSets();
+  const cleanWord: VocabWord = {
     ...word,
     id: `wb_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     word: word.word.trim(),
@@ -219,12 +247,33 @@ export function addCustomWordToWordbank(
     example: (word.example || '').trim(),
   };
 
-  const customWords = [newWord, ...(profile.customWordbankWords || [])];
+  // Anti-duplicate gate: never insert a duplicate word.
+  // If it already exists as a custom word, merge any new synonyms/definition into it.
+  const duplicate = findDuplicateInWordbank(cleanWord.word, profile, allSets);
+  if (duplicate) {
+    const customList = profile.customWordbankWords || [];
+    const customIdx = customList.findIndex((w) => w.id === duplicate.id);
+    if (customIdx !== -1) {
+      const merged = mergeDuplicateWords(customList[customIdx], cleanWord);
+      const nextCustom = [...customList];
+      nextCustom[customIdx] = merged;
+      const updated: UserProfile = {
+        ...profile,
+        customWordbankWords: nextCustom,
+      };
+      saveProfile(updated);
+      return updated;
+    }
+    return profile;
+  }
+
+  const safePriority: WordPriority = priority === 'hidden' ? 'regular' : priority;
+  const customWords = [cleanWord, ...(profile.customWordbankWords || [])];
   const bank = new Set(profile.wordbankIds || []);
-  bank.add(newWord.id);
+  bank.add(cleanWord.id);
   const priorities: Record<string, WordPriority> = {
     ...(profile.wordPriorities || {}),
-    [newWord.id]: safePriority,
+    [cleanWord.id]: safePriority,
   };
 
   const updated: UserProfile = {

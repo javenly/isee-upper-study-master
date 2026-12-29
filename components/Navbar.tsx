@@ -7,7 +7,7 @@ import { Flame, Volume2, VolumeX, LogIn, Bell } from 'lucide-react';
 import { playSound } from '@/lib/audio';
 import { APP_CONFIG } from '@/lib/app-config';
 
-export type AppTab = 'study' | 'wordbank' | 'games' | 'sets' | 'shop' | 'profile';
+export type AppTab = 'study' | 'wordbank' | 'games' | 'sets' | 'profile';
 
 interface NavbarProps {
   activeTab: AppTab;
@@ -37,7 +37,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'wordbank', label: 'Wordbank' },
     { id: 'games', label: 'Games' },
     ...(APP_CONFIG.showDecksTab ? [{ id: 'sets' as const, label: 'Decks' }] : []),
-    { id: 'shop', label: 'Shop' },
     { id: 'profile', label: 'Profile' },
   ];
 
@@ -70,7 +69,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
           <div className="flex flex-col leading-none">
             <span className="text-[16px] font-bold tracking-tight text-zinc-900">
-              {APP_CONFIG.shortName} <span className="font-normal text-stone-500">Study Master</span>
+              {APP_CONFIG.shortName} <span className="font-normal text-stone-500">VocabMaster</span>
             </span>
           </div>
         </button>

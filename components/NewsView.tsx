@@ -105,7 +105,7 @@ export const NewsView: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">News</h1>
           <p className="text-sm text-slate-500 mt-1">
-            Updates, announcements, and notes from Study Master.
+            Updates, announcements, and notes from VocabMaster.
           </p>
         </div>
 
@@ -146,13 +146,8 @@ export const NewsView: React.FC = () => {
         <div className="p-4 rounded-lg border border-slate-200 bg-white text-sm text-slate-600 flex items-start gap-2.5">
           <AlertCircle className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
           <div>
-            <p className="font-medium text-slate-900">News feed is not connected yet.</p>
-            <p className="text-xs text-slate-500 mt-1">
-              Add <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> and{' '}
-              <code className="font-mono">NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> to{' '}
-              <code className="font-mono">.env.local</code> and create the{' '}
-              <code className="font-mono">vocab_news_posts</code> table in Supabase. Any published row will appear here automatically.
-            </p>
+            <p className="font-medium text-slate-900">Updates are unavailable right now.</p>
+            <p className="text-xs text-slate-500 mt-1">Please check back later.</p>
           </div>
         </div>
       )}
@@ -181,7 +176,7 @@ export const NewsView: React.FC = () => {
           <Newspaper className="w-6 h-6 text-slate-400 mx-auto" />
           <p className="text-sm font-medium text-slate-900">No news posts yet</p>
           <p className="text-xs text-slate-500">
-            Posts added to the <code className="font-mono">vocab_news_posts</code> table in Supabase will show up here automatically.
+            Check back later for new updates and announcements.
           </p>
         </div>
       ) : (

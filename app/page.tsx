@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import type { User as SupabaseUser } from '@supabase/supabase-js';
+import type { User as SupabaseUser } from '@supabase/auth-js';
 import { Navbar, AppTab } from '@/components/Navbar';
 import { BottomNav } from '@/components/BottomNav';
 import { StudyMasterView } from '@/components/StudyMasterView';
@@ -9,13 +9,14 @@ import { TimedBlitzView } from '@/components/TimedBlitzView';
 import { DailySetView } from '@/components/DailySetView';
 import { GamesHubView } from '@/components/GamesHubView';
 import { SetsManagerView } from '@/components/SetsManagerView';
-import { ShopView } from '@/components/ShopView';
 import { ProfileView } from '@/components/ProfileView';
 import { StreakModal } from '@/components/StreakModal';
 import { WordbankView } from '@/components/WordbankView';
 import { NewsPostItem } from '@/components/NewsView';
 import { NewsSidebar } from '@/components/NewsSidebar';
 import { AuthModal } from '@/components/AuthModal';
+import { AuthGate } from '@/components/AuthGate';
+import { SubscriptionGate } from '@/components/SubscriptionGate';
 import { WelcomeTutorialModal } from '@/components/WelcomeTutorialModal';
 // NOTE: Online Play (LiveModeView), Community (CommunityView), and Friends (FriendsView)
 // are intentionally archived and inaccessible from the UI.
@@ -43,8 +44,23 @@ import {
   DEFAULT_PROFILE,
 } from '@/lib/storage';
 import { loadFriends, addFriend, decodeFriendInvite, generateFriendCode } from '@/lib/friends';
-import { getSupabaseClient, getDisplayNameFromUser, isSupabaseConfigured, signOutAccount } from '@/lib/supabase';
+import {
+  getAuthClient,
+  getSupabaseClient,
+  getDisplayNameFromUser,
+  isSupabaseConfigured,
+  signOutAccount,
+  cleanAuthUrlParams,
+} from '@/lib/supabase';
+import {
+  loadCloudProfile,
+  scheduleCloudProfileSave,
+  saveCloudProfileNow,
+  deleteCloudProfileData,
+} from '@/lib/cloud-sync';
+import { checkOrGrantProgramAccess } from '@/lib/subscriptions';
 import { getWordbankWords, getWordPriority } from '@/lib/wordbank';
+import { runAntiDuplicateSweep } from '@/lib/deduplicator';
 import { PREMADE_SETS } from '@/lib/premade-sets';
 import { APP_CONFIG } from '@/lib/app-config';
 
@@ -82,7 +98,15 @@ export default function Home() {
   const [inviteBanner, setInviteBanner] = useState<string | null>(null);
 
   const [authUser, setAuthUser] = useState<SupabaseUser | null>(null);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [subChecking, setSubChecking] = useState(false);
+  const [subAllowed, setSubAllowed] = useState<boolean | null>(null);
+  const [subIsNative, setSubIsNative] = useState(false);
+  const [subError, setSubError] = useState<string | null>(null);
+  const lastSyncedUserIdRef = React.useRef<string | null>(null);
+  const subCheckInFlightRef = React.useRef<string | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  // Password reset recovery flow is archived and intentionally inaccessible from the UI.
   const [isTutorialOpen, setIsTutorialOpen] = useState(false);
 
   // News sidebar state
@@ -132,19 +156,107 @@ export default function Home() {
 
   const gamesSets = React.useMemo(() => [wordbankSet, ...allSets], [wordbankSet, allSets]);
 
-  const syncAuthUserToProfile = useCallback((user: SupabaseUser) => {
-    const displayName = getDisplayNameFromUser(user);
-    setProfile((prev) => {
-      const updated: UserProfile = {
-        ...prev,
-        id: user.id,
-        name: displayName,
-        friendCode: prev.friendCode || generateFriendCode(user.id),
-      };
-      saveProfile(updated);
-      return updated;
-    });
+  const ensureWordbankAndSweep = useCallback((prof: UserProfile, custom: VocabSet[]) => {
+    let working = prof;
+    if (APP_CONFIG.autoLoadWordbank) {
+      const existingIds = new Set(working.wordbankIds || []);
+      const missingIds: string[] = [];
+      PREMADE_SETS.forEach((s) => {
+        s.words.forEach((w) => {
+          if (!existingIds.has(w.id)) {
+            missingIds.push(w.id);
+          }
+        });
+      });
+      if (missingIds.length > 0) {
+        saveProfile(working);
+        working = addWordsToWordbank(missingIds, 'regular');
+      }
+    }
+    const combinedSets = [...PREMADE_SETS, ...custom];
+    const sweep = runAntiDuplicateSweep(working, combinedSets);
+    if (sweep.changed) {
+      working = sweep.profile;
+      console.info(`[Anti-Duplicate] Cleaned ${sweep.removedCount} duplicate word(s).`);
+    }
+    saveProfile(working);
+    return working;
   }, []);
+
+  const verifySubscription = useCallback(async (user: SupabaseUser) => {
+    setSubChecking(true);
+    setSubError(null);
+    const result = await checkOrGrantProgramAccess(user);
+    setSubIsNative(result.isNative);
+    setSubAllowed(result.allowed);
+    setSubError(result.error || null);
+    setSubChecking(false);
+    return result.allowed;
+  }, []);
+
+  const syncAuthUserToProfile = useCallback(
+    async (user: SupabaseUser, force = false) => {
+      if (!force && (lastSyncedUserIdRef.current === user.id || subCheckInFlightRef.current === user.id)) {
+        return;
+      }
+      subCheckInFlightRef.current = user.id;
+      try {
+        const allowed = await verifySubscription(user);
+        lastSyncedUserIdRef.current = user.id;
+        if (!allowed) return;
+        const localProf = loadProfile();
+        const custom = loadCustomSets();
+        const { profile: cloudMerged, extras } = await loadCloudProfile(user, localProf);
+        const displayName = getDisplayNameFromUser(user);
+        const withIdentity: UserProfile = {
+          ...cloudMerged,
+          id: user.id,
+          name: cloudMerged.name || displayName,
+          friendCode: cloudMerged.friendCode || generateFriendCode(user.id),
+        };
+        const finalized = ensureWordbankAndSweep(withIdentity, custom);
+        setProfile(finalized);
+
+        // Hydrate tutorialDone & seenNewsIds from Supabase backup
+        if (extras.tutorialDone === true) {
+          if (typeof window !== 'undefined') localStorage.setItem(TUTORIAL_DONE_KEY, 'true');
+          setIsTutorialOpen(false);
+        }
+        if (extras.seenNewsIds) {
+          const mergedSeen = { ...loadSeenNewsIds(), ...extras.seenNewsIds };
+          saveSeenNewsIds(mergedSeen);
+          setSeenNewsIds(mergedSeen);
+        }
+
+        // Persist merged Wordbank, programKey, tutorialDone & seenNewsIds back to Supabase
+        const localTutorialDone =
+          typeof window !== 'undefined' && localStorage.getItem(TUTORIAL_DONE_KEY) === 'true';
+        saveCloudProfileNow(user, finalized, {
+          tutorialDone: extras.tutorialDone === true || localTutorialDone,
+          seenNewsIds: extras.seenNewsIds
+            ? { ...loadSeenNewsIds(), ...extras.seenNewsIds }
+            : loadSeenNewsIds(),
+        }).catch(() => {});
+      } finally {
+        if (subCheckInFlightRef.current === user.id) {
+          subCheckInFlightRef.current = null;
+        }
+      }
+    },
+    [ensureWordbankAndSweep, verifySubscription]
+  );
+
+  // Sync every profile/Wordbank mutation to Supabase when signed in
+  const persistProfile = useCallback(
+    (updated: UserProfile) => {
+      setProfile(updated);
+      saveProfile(updated);
+      if (authUser) {
+        scheduleCloudProfileSave(authUser, updated);
+      }
+    },
+    [authUser]
+  );
 
   const fetchNewsPosts = useCallback(async (autoOpenIfNew = false) => {
     setNewsLoading(true);
@@ -210,8 +322,11 @@ export default function Home() {
       });
       saveSeenNewsIds(nextSeen);
       setSeenNewsIds(nextSeen);
+      if (authUser) {
+        scheduleCloudProfileSave(authUser, profile, 300, { seenNewsIds: nextSeen });
+      }
     }
-  }, [newsPosts]);
+  }, [newsPosts, authUser, profile]);
 
   const unreadNewsCount = newsPosts.filter((p) => !seenNewsIds[p.id]).length;
 
@@ -235,6 +350,17 @@ export default function Home() {
       if (missingIds.length > 0) {
         prof = addWordsToWordbank(missingIds, 'regular');
       }
+    }
+
+    // Anti-Duplicate Word Software: ALWAYS runs on startup
+    const combinedSets = [...PREMADE_SETS, ...custom];
+    const sweep = runAntiDuplicateSweep(prof, combinedSets);
+    if (sweep.changed) {
+      prof = sweep.profile;
+      saveProfile(prof);
+      console.info(
+        `[Anti-Duplicate] Cleaned ${sweep.removedCount} duplicate word(s) on startup.`
+      );
     }
     const loadedFriends = loadFriends();
     const initialSeen = loadSeenNewsIds();
@@ -290,41 +416,68 @@ export default function Home() {
     // Check for new news posts and auto-open sidebar if any are unseen
     fetchNewsPosts(true);
 
-    // Listen to Supabase Auth session (GitHub OAuth + Username sign-in)
-    const supabase = getSupabaseClient();
-    if (!supabase) return;
+    // Listen to hardened @supabase/auth-js AuthClient session (GitHub OAuth + Username sign-in)
+    const auth = getAuthClient();
+    if (auth) {
+      auth
+        .getSession()
+        .then(({ data }) => {
+          cleanAuthUrlParams();
+          if (data.session?.user) {
+            setAuthUser(data.session.user);
+            syncAuthUserToProfile(data.session.user);
+          } else {
+            setAuthUser(null);
+          }
+        })
+        .finally(() => {
+          setAuthChecking(false);
+        });
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session?.user) {
-        setAuthUser(data.session.user);
-        syncAuthUserToProfile(data.session.user);
-      }
-    });
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      const user = session?.user ?? null;
-      setAuthUser(user);
-      if (user) {
-        syncAuthUserToProfile(user);
-      }
-    });
-
-    // Subscribe to live new news posts so the sidebar pops up automatically
-    const newsChannel = supabase
-      .channel('vocab_news_inserts')
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'vocab_news_posts' },
-        () => {
-          fetchNewsPosts(true);
+      const { data: listener } = auth.onAuthStateChange((event, session) => {
+        cleanAuthUrlParams();
+        const user = session?.user ?? null;
+        setAuthUser(user);
+        setAuthChecking(false);
+        if (!user) {
+          lastSyncedUserIdRef.current = null;
+          subCheckInFlightRef.current = null;
+          setSubAllowed(null);
+          setSubError(null);
+          return;
         }
-      )
-      .subscribe();
+        if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+          return;
+        }
+        if (user.id !== lastSyncedUserIdRef.current) {
+          syncAuthUserToProfile(user);
+        }
+      });
 
-    return () => {
-      listener.subscription.unsubscribe();
-      supabase.removeChannel(newsChannel);
-    };
+      const supabase = getSupabaseClient();
+      const newsChannel = supabase
+        ? supabase
+            .channel('vocab_news_inserts')
+            .on(
+              'postgres_changes',
+              { event: 'INSERT', schema: 'public', table: 'vocab_news_posts' },
+              () => {
+                fetchNewsPosts(true);
+              }
+            )
+            .subscribe()
+        : null;
+
+      return () => {
+        listener.subscription.unsubscribe();
+        if (supabase && newsChannel) {
+          supabase.removeChannel(newsChannel);
+        }
+      };
+    }
+
+    requestAnimationFrame(() => setAuthChecking(false));
+    return;
   }, [syncAuthUserToProfile, fetchNewsPosts]);
 
   // Dev console helper: run `retakeTutorial()` (or `resetTutorial()`) in DevTools to replay onboarding
@@ -351,26 +504,29 @@ export default function Home() {
     if (typeof window !== 'undefined') {
       localStorage.setItem(TUTORIAL_DONE_KEY, 'true');
     }
+    if (authUser) {
+      scheduleCloudProfileSave(authUser, profile, 200, { tutorialDone: true });
+    }
   };
 
   const handleUpdatePoints = (xp: number, gems = 0) => {
     const updated = addPoints(xp, gems);
-    setProfile(updated);
+    persistProfile(updated);
   };
 
   const handleMarkWord = (wordId: string, status: 'mastered' | 'review') => {
     const updated = markWordStatus(wordId, status);
-    setProfile(updated);
+    persistProfile(updated);
   };
 
   const handleAddWordsToWordbank = (wordIds: string[], priority: WordPriority = 'regular') => {
     const updated = addWordsToWordbank(wordIds, priority);
-    setProfile(updated);
+    persistProfile(updated);
   };
 
   const handleRemoveWordFromWordbank = (wordId: string) => {
     const updated = removeWordFromWordbank(wordId);
-    setProfile(updated);
+    persistProfile(updated);
   };
 
   const handleAddCustomWordToWordbank = (
@@ -378,17 +534,17 @@ export default function Home() {
     priority: WordPriority
   ) => {
     const updated = addCustomWordToWordbank(word, priority);
-    setProfile(updated);
+    persistProfile(updated);
   };
 
   const handleSetWordPriority = (wordId: string, priority: WordPriority) => {
     const updated = setWordPriority(wordId, priority);
-    setProfile(updated);
+    persistProfile(updated);
   };
 
   const handleRecordHighScore = (game: keyof UserProfile['highScores'], score: number) => {
     const updated = recordHighScore(game, score);
-    setProfile(updated);
+    persistProfile(updated);
   };
 
   const handleSaveCustomSet = (set: VocabSet) => {
@@ -404,20 +560,21 @@ export default function Home() {
   };
 
   const handleUpdateProfile = (updated: UserProfile) => {
-    setProfile(updated);
-    saveProfile(updated);
+    persistProfile(updated);
   };
 
   const handleResetProgress = () => {
-    saveProfile(DEFAULT_PROFILE);
-    setProfile(DEFAULT_PROFILE);
+    persistProfile(DEFAULT_PROFILE);
   };
 
   const handleDeleteAccount = async () => {
     try {
+      if (authUser) {
+        await deleteCloudProfileData(authUser);
+      }
       await signOutAccount();
     } catch {
-      // Ignore sign-out errors if offline
+      // Ignore network errors if offline
     }
     setAuthUser(null);
     if (typeof window !== 'undefined') {
@@ -449,7 +606,7 @@ export default function Home() {
     setActiveTimedSet(null);
   };
 
-  if (!mounted) {
+  if (!mounted || authChecking) {
     return (
       <div className="min-h-screen bg-[#faf9f6] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
@@ -457,6 +614,53 @@ export default function Home() {
           <span className="text-xs font-medium text-stone-500">Loading {APP_CONFIG.appName}...</span>
         </div>
       </div>
+    );
+  }
+
+  // Require sign-in before accessing the app
+  if (!authUser) {
+    return (
+      <AuthGate
+        onAuthSuccess={(user) => {
+          setAuthUser(user);
+          syncAuthUserToProfile(user);
+        }}
+      />
+    );
+  }
+
+  // Wait for initial program ownership check (public.users.subs).
+  // Keep SubscriptionGate mounted during manual retries so the screen never flashes.
+  if (subAllowed === null) {
+    return (
+      <div className="min-h-screen bg-[#faf9f6] flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-6 h-6 rounded-full border-2 border-zinc-900 border-t-transparent animate-spin" />
+          <span className="text-xs font-medium text-stone-500">Checking access...</span>
+        </div>
+      </div>
+    );
+  }
+
+  // Deny access if user does not own this program
+  if (!subAllowed) {
+    return (
+      <SubscriptionGate
+        isNative={subIsNative}
+        checking={subChecking}
+        error={subError}
+        onRetry={() => {
+          if (authUser) syncAuthUserToProfile(authUser, true);
+        }}
+        onSignOut={async () => {
+          await signOutAccount();
+          lastSyncedUserIdRef.current = null;
+          subCheckInFlightRef.current = null;
+          setAuthUser(null);
+          setSubAllowed(null);
+          setSubError(null);
+        }}
+      />
     );
   }
 
@@ -575,13 +779,6 @@ export default function Home() {
                 }}
                 onLaunchTimed={handleLaunchTimedBlitz}
                 onAddWordsToWordbank={handleAddWordsToWordbank}
-              />
-            )}
-
-            {activeTab === 'shop' && (
-              <ShopView
-                profile={profile}
-                onUpdateProfile={handleUpdateProfile}
               />
             )}
 

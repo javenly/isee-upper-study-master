@@ -14,6 +14,8 @@ import {
 import { BookOpen, Play, Search, Trash2, Volume2, EyeOff, RotateCcw, Plus, X, Loader2 } from 'lucide-react';
 import { playSound, speakWord } from '@/lib/audio';
 import { APP_CONFIG } from '@/lib/app-config';
+import { lookupThesaurusWord } from '@/lib/thesaurus-client';
+import { findDuplicateInWordbank } from '@/lib/deduplicator';
 
 interface WordbankViewProps {
   profile: UserProfile;
@@ -53,6 +55,7 @@ export const WordbankView: React.FC<WordbankViewProps> = ({
   const [newPriority, setNewPriority] = useState<WordPriority>('regular');
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [lookupStatus, setLookupStatus] = useState<string | null>(null);
+  const [duplicateError, setDuplicateError] = useState<string | null>(null);
 
   const handleAutoFillWord = async () => {
     const query = newWord.trim();
@@ -63,12 +66,7 @@ export const WordbankView: React.FC<WordbankViewProps> = ({
     setIsLookingUp(true);
     setLookupStatus(null);
     try {
-      const res = await fetch(`/api/thesaurus?word=${encodeURIComponent(query)}`);
-      if (!res.ok) {
-        setLookupStatus('Could not look up that word.');
-        return;
-      }
-      const data = await res.json();
+      const data = await lookupThesaurusWord(query);
       if (data.definition) setNewDef(data.definition);
       if (data.partOfSpeech) {
         const pos = String(data.partOfSpeech).toLowerCase();
@@ -96,6 +94,15 @@ export const WordbankView: React.FC<WordbankViewProps> = ({
   const handleSubmitCustomWord = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newWord.trim() || !newDef.trim()) return;
+
+    // Anti-duplicate check before adding
+    const existing = findDuplicateInWordbank(newWord, profile, allSets);
+    if (existing) {
+      setDuplicateError(`"${existing.word}" is already in your Wordbank.`);
+      playSound('wrong', profile.soundEnabled);
+      return;
+    }
+
     onAddCustomWord(
       {
         word: newWord.trim(),
@@ -116,6 +123,7 @@ export const WordbankView: React.FC<WordbankViewProps> = ({
     setNewExample('');
     setNewPriority('regular');
     setLookupStatus(null);
+    setDuplicateError(null);
     setIsAddModalOpen(false);
     playSound('pop', profile.soundEnabled);
   };
@@ -511,6 +519,7 @@ export const WordbankView: React.FC<WordbankViewProps> = ({
                     onChange={(e) => {
                       setNewWord(e.target.value);
                       if (lookupStatus) setLookupStatus(null);
+                      if (duplicateError) setDuplicateError(null);
                     }}
                     placeholder="e.g. ephemeral"
                     required
@@ -533,7 +542,10 @@ export const WordbankView: React.FC<WordbankViewProps> = ({
                     )}
                   </button>
                 </div>
-                {lookupStatus && (
+                {duplicateError && (
+                  <p className="text-[11px] font-medium text-[#dc352c]">{duplicateError}</p>
+                )}
+                {lookupStatus && !duplicateError && (
                   <p className="text-[11px] text-stone-500">{lookupStatus}</p>
                 )}
               </div>
