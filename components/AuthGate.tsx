@@ -147,7 +147,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthSuccess }) => {
         return;
       }
       if (res.needsEmailConfirm) {
-        setMessage('Account created. You can now sign in with your username and password.');
+        setMessage('Account created. Check your email to confirm your account, then sign in.');
       } else if (res.user) {
         onAuthSuccess(res.user);
       }
@@ -298,20 +298,20 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthSuccess }) => {
             <div className="relative flex items-center justify-center">
               <div className="border-t border-[#eceae3] w-full" />
               <span className="bg-white px-2.5 text-[11px] font-mono text-stone-400 uppercase tracking-wider shrink-0">
-                or username
+                or email
               </span>
               <div className="border-t border-[#eceae3] w-full" />
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-3">
               <div className="space-y-1">
-                <label className="text-xs font-medium text-zinc-700">Username</label>
+                <label className="text-xs font-medium text-zinc-700">Email</label>
                 <input
-                  type="text"
+                  type="email"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="your_username"
-                  autoComplete="username"
+                  placeholder="you@example.com"
+                  autoComplete="email"
                   required
                   className="w-full px-3 py-2 rounded-lg border border-[#dedad0] text-sm text-zinc-900 placeholder:text-stone-400 focus:outline-none focus:border-zinc-900"
                 />

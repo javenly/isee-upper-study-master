@@ -101,7 +101,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         return;
       }
       if (res.needsEmailConfirm) {
-        setMessage('Account created. You can now sign in with your username and password.');
+        setMessage('Account created. Check your email to confirm your account, then sign in.');
       } else if (res.user) {
         onAuthSuccess(res.user);
         setUsername('');
@@ -144,7 +144,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 ? 'Choose a new password for your account.'
                 : authUser
                 ? 'Signed in.'
-                : 'Continue with GitHub or your username.'}
+                : 'Continue with GitHub or your email.'}
             </p>
           </div>
           <button
@@ -224,7 +224,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <div className="text-xs text-slate-500 truncate">
                   {authUser.app_metadata?.provider === 'github'
                     ? 'GitHub account'
-                    : 'Username account'}
+                    : 'Email account'}
                 </div>
               </div>
             </div>
@@ -262,21 +262,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <div className="relative flex items-center justify-center">
               <div className="border-t border-slate-200 w-full" />
               <span className="bg-white px-2.5 text-[11px] text-slate-400 uppercase tracking-wider shrink-0">
-                or username
+                or email
               </span>
               <div className="border-t border-slate-200 w-full" />
             </div>
 
-            {/* Username + Password Form */}
+            {/* Email + Password Form */}
             <form onSubmit={handleSubmit} className="space-y-3">
               <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-700">Username</label>
+                <label className="text-xs font-medium text-slate-700">Email</label>
                 <input
-                  type="text"
+                  type="email"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="your_username"
-                  autoComplete="username"
+                  placeholder="you@example.com"
+                  autoComplete="email"
                   required
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
                 />
@@ -321,7 +321,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     ? 'Signing in...'
                     : 'Creating account...'
                   : mode === 'signin'
-                  ? 'Sign in with username'
+                  ? 'Sign in with email'
                   : 'Create account'}
               </button>
             </form>

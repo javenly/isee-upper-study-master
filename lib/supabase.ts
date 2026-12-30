@@ -175,25 +175,18 @@ export function usernameToAuthEmail(usernameOrEmail: string): string {
   return `${clean}@vocabmaster.local`;
 }
 
-export function validateUsername(username: string): string | null {
-  const trimmed = username.trim();
-  if (!trimmed) return 'Username is required.';
-  if (trimmed.includes('@')) {
-    // Allow valid email addresses as well
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-      return 'Please enter a valid email address.';
-    }
-    return null;
-  }
-  if (trimmed.length < 3) return 'Username must be at least 3 characters.';
-  if (trimmed.length > 24) return 'Username must be 24 characters or fewer.';
-  if (!/^[a-zA-Z0-9._-]+$/.test(trimmed)) {
-    return 'Username can only use letters, numbers, dots, underscores, and hyphens.';
-  }
-  if (trimmed.startsWith('.') || trimmed.endsWith('.')) {
-    return 'Username cannot start or end with a dot.';
+export function validateEmail(email: string): string | null {
+  const trimmed = email.trim();
+  if (!trimmed) return 'Email address is required.';
+  if (trimmed.length > 254) return 'Please enter a valid email address.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+    return 'Please enter a valid email address.';
   }
   return null;
+}
+
+export function validateUsername(username: string): string | null {
+  return validateEmail(username);
 }
 
 export function validatePassword(password: string, isSignUp: boolean): string | null {
@@ -275,8 +268,8 @@ export async function signInWithUsername(
 
   if (error || !data.user) {
     recordFailedAttempt();
-    // Generic message avoids leaking whether the username exists (account enumeration protection)
-    return { user: null, error: 'Invalid username or password.' };
+    // Generic message avoids leaking whether the email exists (account enumeration protection)
+    return { user: null, error: 'Invalid email or password.' };
   }
 
   resetFailedAttempts();
